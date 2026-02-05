@@ -1,7 +1,6 @@
 package com.currencyconverter;
 
 import java.awt.Color;
-
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -11,19 +10,19 @@ import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
-
 import java.text.DecimalFormat;
 import java.util.Arrays;
 import java.util.Currency;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
-
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
@@ -35,43 +34,61 @@ import javax.swing.text.PlainDocument;
 
 public class UI extends JFrame {
 
-    private JLabel labelResult; // Changed from 'label' to 'labelResult' for clarity
+    // Main Converter Components
+    private JLabel labelResult;
     private JTextField textFieldAmount;
     private JComboBox<String> comboBoxFrom;
     private JComboBox<String> comboBoxTo;
 
-    // Modern Colors
-    private static final Color COLOR_BG = new Color(245, 245, 245); // Off-white
-    private static final Color COLOR_PRIMARY = new Color(30, 136, 229); // Dodger Blue
+    // Compare Components
+    private JTextField textFieldBaseAmount;
+    private JComboBox<String> comboBoxBase;
+    private JComboBox<String>[] comboBoxTargets;
+    private JLabel[] labelResults;
 
-    private static final Color COLOR_SUCCESS = new Color(56, 142, 60); // Green
+    // Modern Colors
+    private static final Color COLOR_BG = new Color(245, 245, 245);
+    private static final Color COLOR_PRIMARY = new Color(30, 136, 229);
+    private static final Color COLOR_SUCCESS = new Color(56, 142, 60);
 
     // Fonts
     private static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 28);
     private static final Font FONT_NORMAL = new Font("Segoe UI", Font.PLAIN, 14);
     private static final Font FONT_RESULT = new Font("Segoe UI", Font.BOLD, 24);
+    private static final Font FONT_RESULT_SMALL = new Font("Segoe UI", Font.BOLD, 18);
 
     public UI() {
-        // Safe Icon Loading
         try {
             setIconImage(
                     new javax.swing.ImageIcon(Objects.requireNonNull(getClass().getResource("/icon/image/icon.png")))
                             .getImage());
         } catch (Exception e) {
-            System.err.println("Icon not found, proceeding without it.");
+            // Icon failure is non-critical
         }
 
-        setTitle("Currency Converter");
+        setTitle("Exchange It");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(450, 600);
+        setSize(500, 650); // Slightly larger for tabs and compare view
         setLocationRelativeTo(null);
         setResizable(false);
 
-        JPanel mainPanel = new JPanel();
-        mainPanel.setBackground(COLOR_BG);
-        mainPanel.setLayout(new GridBagLayout());
-        mainPanel.setBorder(new EmptyBorder(30, 30, 30, 30));
-        add(mainPanel);
+        JTabbedPane tabbedPane = new JTabbedPane();
+        tabbedPane.setFont(new Font("Segoe UI", Font.BOLD, 14));
+
+        JPanel converterPanel = createConverterPanel();
+        JPanel comparePanel = createComparePanel();
+
+        tabbedPane.addTab("Converter", converterPanel);
+        tabbedPane.addTab("Compare", comparePanel);
+
+        add(tabbedPane);
+        setVisible(true);
+    }
+
+    private JPanel createConverterPanel() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBackground(COLOR_BG);
+        panel.setBorder(new EmptyBorder(20, 20, 20, 20));
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(10, 0, 10, 0);
@@ -79,104 +96,75 @@ public class UI extends JFrame {
         gbc.gridx = 0;
         gbc.gridy = 0;
 
-        // --- Title ---
-        JLabel lblTitle = new JLabel("Currency Converter", JLabel.CENTER);
+        JLabel lblTitle = new JLabel("Exchange It", JLabel.CENTER);
         lblTitle.setFont(FONT_TITLE);
         lblTitle.setForeground(COLOR_PRIMARY);
-        mainPanel.add(lblTitle, gbc);
+        panel.add(lblTitle, gbc);
 
         gbc.gridy++;
-
-        // --- Amount Input ---
-        JLabel lblAmount = new JLabel("Enter Amount:");
-        lblAmount.setFont(FONT_NORMAL);
-        mainPanel.add(lblAmount, gbc);
+        panel.add(new JLabel("Enter Amount:", JLabel.LEFT), gbc);
 
         gbc.gridy++;
         textFieldAmount = new JTextField();
         textFieldAmount.setFont(new Font("Segoe UI", Font.PLAIN, 18));
         textFieldAmount.setPreferredSize(new Dimension(300, 40));
         ((PlainDocument) textFieldAmount.getDocument()).setDocumentFilter(new NumericFilter());
-        mainPanel.add(textFieldAmount, gbc);
+        panel.add(textFieldAmount, gbc);
 
         gbc.gridy++;
-
-        // --- From Currency ---
-        JLabel lblFrom = new JLabel("From:");
-        lblFrom.setFont(FONT_NORMAL);
-        mainPanel.add(lblFrom, gbc);
+        panel.add(new JLabel("From:", JLabel.LEFT), gbc);
 
         gbc.gridy++;
         comboBoxFrom = createStyledComboBox();
         new CurrencyCodeWorker(comboBoxFrom).execute();
-        mainPanel.add(comboBoxFrom, gbc);
+        panel.add(comboBoxFrom, gbc);
 
         gbc.gridy++;
-
-        // --- To Currency ---
-        JLabel lblTo = new JLabel("To:");
-        lblTo.setFont(FONT_NORMAL);
-        mainPanel.add(lblTo, gbc);
+        panel.add(new JLabel("To:", JLabel.LEFT), gbc);
 
         gbc.gridy++;
         comboBoxTo = createStyledComboBox();
         new CurrencyCodeWorker(comboBoxTo).execute();
-        mainPanel.add(comboBoxTo, gbc);
+        panel.add(comboBoxTo, gbc);
 
         gbc.gridy++;
-        gbc.insets = new Insets(20, 0, 10, 0); // Extra space before buttons
+        gbc.insets = new Insets(20, 0, 10, 0);
 
-        // --- Buttons Panel ---
         JPanel buttonPanel = new JPanel(new java.awt.GridLayout(1, 3, 10, 0));
         buttonPanel.setBackground(COLOR_BG);
 
         JButton btnConvert = createStyledButton("Convert", COLOR_PRIMARY);
-        JButton btnSwap = createStyledButton("Swap", new Color(117, 117, 117)); // Grey
-        JButton btnClear = createStyledButton("Clear", new Color(211, 47, 47)); // Red
+        JButton btnSwap = createStyledButton("Swap", new Color(117, 117, 117));
+        JButton btnClear = createStyledButton("Clear", new Color(211, 47, 47));
 
         buttonPanel.add(btnConvert);
         buttonPanel.add(btnSwap);
         buttonPanel.add(btnClear);
-        mainPanel.add(buttonPanel, gbc);
+        panel.add(buttonPanel, gbc);
 
         gbc.gridy++;
         gbc.insets = new Insets(30, 0, 10, 0);
 
-        // --- Result Display ---
         labelResult = new JLabel("", JLabel.CENTER);
         labelResult.setFont(FONT_RESULT);
         labelResult.setForeground(COLOR_SUCCESS);
-        mainPanel.add(labelResult, gbc);
+        panel.add(labelResult, gbc);
 
-        // --- Action Listeners ---
+        // Logic
         CurrencyRateAPI rate = new CurrencyRateAPI();
-
         btnConvert.addActionListener(e -> {
             try {
-                if (textFieldAmount.getText().isEmpty() || textFieldAmount.getText().equals(".")) {
-                    javax.swing.JOptionPane.showMessageDialog(this, "Please enter a valid amount.", "Error",
-                            javax.swing.JOptionPane.ERROR_MESSAGE);
+                if (textFieldAmount.getText().isEmpty() || textFieldAmount.getText().equals("."))
                     return;
-                }
-
-                String fromFull = (String) comboBoxFrom.getSelectedItem();
-                String toFull = (String) comboBoxTo.getSelectedItem();
-
-                if (fromFull == null || toFull == null)
+                String from = getCode(comboBoxFrom);
+                String to = getCode(comboBoxTo);
+                if (from == null || to == null)
                     return;
 
-                // Parse "USD - US Dollar" -> "USD"
-                String fromCode = fromFull.substring(0, 3);
-                String toCode = toFull.substring(0, 3);
-                BigDecimal amount = BigDecimal.valueOf(Double.parseDouble(textFieldAmount.getText()));
-
-                String result = rate.convert(fromCode, toCode, amount);
-                String formatted = new DecimalFormat("#,###.00").format(Double.parseDouble(result));
-
-                labelResult.setText(toCode + " " + formatted);
-
+                BigDecimal amount = new BigDecimal(textFieldAmount.getText());
+                String result = rate.convert(from, to, amount);
+                labelResult.setText(to + " " + new DecimalFormat("#,###.00").format(new BigDecimal(result)));
             } catch (Exception ex) {
-                ex.printStackTrace();
                 labelResult.setText("Error");
             }
         });
@@ -192,12 +180,117 @@ public class UI extends JFrame {
             labelResult.setText("");
         });
 
-        setVisible(true);
+        return panel;
+    }
+
+    @SuppressWarnings("unchecked")
+    private JPanel createComparePanel() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBackground(COLOR_BG);
+        panel.setBorder(new EmptyBorder(10, 20, 10, 20));
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(5, 0, 5, 0);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+
+        JLabel lblTitle = new JLabel("Multi-Compare", JLabel.CENTER);
+        lblTitle.setFont(FONT_TITLE);
+        lblTitle.setForeground(COLOR_PRIMARY);
+        panel.add(lblTitle, gbc);
+
+        gbc.gridy++;
+        panel.add(new JLabel("Base Amount & Currency:", JLabel.LEFT), gbc);
+
+        gbc.gridy++;
+        JPanel basePanel = new JPanel(new java.awt.BorderLayout(10, 0));
+        basePanel.setBackground(COLOR_BG);
+
+        textFieldBaseAmount = new JTextField("1");
+        textFieldBaseAmount.setPreferredSize(new Dimension(100, 35));
+        ((PlainDocument) textFieldBaseAmount.getDocument()).setDocumentFilter(new NumericFilter());
+
+        comboBoxBase = createStyledComboBox();
+        new CurrencyCodeWorker(comboBoxBase).execute();
+
+        basePanel.add(textFieldBaseAmount, java.awt.BorderLayout.WEST);
+        basePanel.add(comboBoxBase, java.awt.BorderLayout.CENTER);
+        panel.add(basePanel, gbc);
+
+        gbc.gridy++;
+        JButton btnCompare = createStyledButton("Compare All", COLOR_PRIMARY);
+        gbc.insets = new Insets(15, 0, 15, 0);
+        panel.add(btnCompare, gbc);
+        gbc.insets = new Insets(5, 0, 5, 0);
+
+        // 5 Rows of Target Currencies
+        comboBoxTargets = new JComboBox[5];
+        labelResults = new JLabel[5];
+
+        for (int i = 0; i < 5; i++) {
+            gbc.gridy++;
+            JPanel row = new JPanel(new java.awt.BorderLayout(10, 0));
+            row.setBackground(COLOR_BG);
+
+            JComboBox<String> box = createStyledComboBox();
+            new CurrencyCodeWorker(box).execute();
+            comboBoxTargets[i] = box;
+
+            JLabel lblRes = new JLabel("---", JLabel.RIGHT);
+            lblRes.setFont(FONT_RESULT_SMALL);
+            lblRes.setForeground(COLOR_SUCCESS);
+            lblRes.setPreferredSize(new Dimension(150, 35));
+            labelResults[i] = lblRes;
+
+            row.add(box, java.awt.BorderLayout.CENTER);
+            row.add(lblRes, java.awt.BorderLayout.EAST);
+            panel.add(row, gbc);
+        }
+
+        // Logic
+        btnCompare.addActionListener(e -> {
+            try {
+                if (textFieldBaseAmount.getText().isEmpty())
+                    return;
+                String base = getCode(comboBoxBase);
+                if (base == null)
+                    return;
+
+                BigDecimal amount = new BigDecimal(textFieldBaseAmount.getText());
+                CurrencyRateAPI rateAPI = new CurrencyRateAPI();
+
+                // Fetch all rates once
+                Map<String, BigDecimal> rates = rateAPI.getRates(base);
+
+                if (rates != null) {
+                    for (int i = 0; i < 5; i++) {
+                        String target = getCode(comboBoxTargets[i]);
+                        if (target != null && rates.containsKey(target)) {
+                            BigDecimal rate = rates.get(target);
+                            BigDecimal result = amount.multiply(rate);
+                            labelResults[i].setText(target + " " + new DecimalFormat("#,###.00").format(result));
+                        } else {
+                            labelResults[i].setText("---");
+                        }
+                    }
+                }
+            } catch (Exception ex) {
+                ex.printStackTrace();
+            }
+        });
+
+        return panel;
+    }
+
+    private String getCode(JComboBox<String> box) {
+        String full = (String) box.getSelectedItem();
+        return (full != null && full.length() >= 3) ? full.substring(0, 3) : null;
     }
 
     private JComboBox<String> createStyledComboBox() {
         JComboBox<String> box = new JComboBox<>();
-        box.setPreferredSize(new Dimension(300, 35));
+        box.setPreferredSize(new Dimension(200, 35));
         box.setFont(FONT_NORMAL);
         box.setBackground(Color.WHITE);
         return box;
@@ -211,7 +304,6 @@ public class UI extends JFrame {
         btn.setFocusPainted(false);
         btn.setBorderPainted(false);
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-
         btn.addMouseListener(new MouseAdapter() {
             public void mouseEntered(MouseEvent e) {
                 btn.setBackground(bg.darker());
@@ -224,41 +316,31 @@ public class UI extends JFrame {
         return btn;
     }
 
-    // --- Inner Classes ---
-
     public static class NumericFilter extends DocumentFilter {
         @Override
         public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
                 throws BadLocationException {
-
-            // For simplicity in this rewrite, trusting the standard parse logic or a
-            // simpler regex
-            // Re-implementing original logic safely:
-            Document doc = fb.getDocument();
-            String current = doc.getText(0, doc.getLength());
-            String proposed = new StringBuilder(current).insert(offset, string).toString();
-            if (isValid(proposed))
+            if (isValid(fb.getDocument(), offset, 0, string))
                 super.insertString(fb, offset, string, attr);
         }
 
         @Override
         public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
                 throws BadLocationException {
-            Document doc = fb.getDocument();
-            String current = doc.getText(0, doc.getLength());
-            String proposed = new StringBuilder(current).replace(offset, offset + length, text).toString();
-            if (isValid(proposed))
+            if (isValid(fb.getDocument(), offset, length, text))
                 super.replace(fb, offset, length, text, attrs);
         }
 
-        private boolean isValid(String text) {
-            if (text.isEmpty())
-                return true;
+        private boolean isValid(Document doc, int offset, int length, String text) {
             try {
-                Double.parseDouble(text);
-                return !text.contains("d") && !text.contains("f");
-            } catch (NumberFormatException e) {
-                return text.equals(".");
+                String current = doc.getText(0, doc.getLength());
+                String proposed = new StringBuilder(current).replace(offset, offset + length, text).toString();
+                if (proposed.isEmpty() || proposed.equals("."))
+                    return true;
+                Double.parseDouble(proposed);
+                return !proposed.contains("d") && !proposed.contains("f");
+            } catch (Exception e) {
+                return false;
             }
         }
     }
@@ -276,24 +358,18 @@ public class UI extends JFrame {
                 String[] codes = new CurrencyRateAPI().getCurrencyCode();
                 if (codes == null)
                     return new String[0];
-
-                // Add full names
                 String[] displayNames = new String[codes.length];
                 for (int i = 0; i < codes.length; i++) {
-                    String code = codes[i];
-                    String name = code;
                     try {
-                        Currency curr = Currency.getInstance(code);
-                        if (curr != null) {
-                            name = code + " - " + curr.getDisplayName(Locale.ENGLISH);
-                        }
-                    } catch (Exception ignored) {
+                        Currency curr = Currency.getInstance(codes[i]);
+                        displayNames[i] = (curr != null) ? codes[i] + " - " + curr.getDisplayName(Locale.ENGLISH)
+                                : codes[i];
+                    } catch (Exception e) {
+                        displayNames[i] = codes[i];
                     }
-                    displayNames[i] = name;
                 }
                 return displayNames;
             } catch (Exception e) {
-                e.printStackTrace();
                 return new String[0];
             }
         }
@@ -303,8 +379,7 @@ public class UI extends JFrame {
             try {
                 String[] codes = get();
                 Arrays.stream(codes).sorted().forEach(comboBox::addItem);
-            } catch (InterruptedException | ExecutionException e) {
-                e.printStackTrace();
+            } catch (Exception e) {
             }
         }
     }

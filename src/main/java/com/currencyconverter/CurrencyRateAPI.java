@@ -55,6 +55,20 @@ public class CurrencyRateAPI {
         return null;
     }
 
+    public java.util.Map<String, BigDecimal> getRates(String baseCode)
+            throws MalformedURLException, URISyntaxException {
+        JsonObject jsonObject = getJsonObject(new java.net.URI(getURL() + "/latest/" + baseCode).toURL());
+        if (jsonObject != null && jsonObject.has("conversion_rates")) {
+            JsonObject rates = jsonObject.getAsJsonObject("conversion_rates");
+            java.util.Map<String, BigDecimal> rateMap = new java.util.HashMap<>();
+            for (String key : rates.keySet()) {
+                rateMap.put(key, rates.get(key).getAsBigDecimal());
+            }
+            return rateMap;
+        }
+        return null;
+    }
+
     public String[] getCurrencyCode() throws MalformedURLException, URISyntaxException {
         JsonObject jsonObject = getJsonObject(new java.net.URI(getURL() + "/latest/" + "USD").toURL());
         if (jsonObject != null && jsonObject.has("conversion_rates")) {

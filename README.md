@@ -29,11 +29,8 @@ A modern, lightweight desktop application built with Java Swing that provides re
 
 ### Installation
 
-1.  **Clone the repository**
-    ```bash
-    git clone https://github.com/blaxk3/Currency-Converter.git
-    cd Currency-Converter
-    ```
+1.  **Download the source code**
+    *   Download the project files to your local machine.
 
 2.  **Configure API Key**
     *   Navigate to `src/main/resources`.
@@ -110,7 +107,3 @@ private JButton createStyledButton(String text, Color bg) {
     return btn;
 }
 ```
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).
